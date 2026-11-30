@@ -15,6 +15,10 @@ from .models import AuditLog, Customer, Transaction
 from .permissions import AdminOnly, role
 from .serializers import (AuditLogSerializer, CustomerDetailSerializer, CustomerSerializer, RegisterSerializer,
                           TransactionInputSerializer, TransactionSerializer)
+from pathlib import Path
+from django.conf import settings
+from openpyxl.drawing.image import Image as XLImage
+
 
 class CustomerViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
@@ -24,31 +28,71 @@ class CustomerViewSet(viewsets.ModelViewSet):
             qs = qs.annotate(full=Concat('first_name', Value(' '), 'last_name')).filter(
                 Q(full__icontains=s) | Q(phone_number__icontains=s) | Q(city__icontains=s))
         return qs
+
     def get_serializer_class(self):
         return CustomerDetailSerializer if self.action == 'retrieve' else CustomerSerializer
+
     def create(self, request):
-        s = RegisterSerializer(data=request.data); s.is_valid(raise_exception=True)
-        d = dict(s.validated_data); dep = d.pop('first_deposit', None)
+        s = RegisterSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = dict(s.validated_data)
+        dep = d.pop('first_deposit', None)
         c, _ = services.register_customer(request.user, d, dep)
         return Response(CustomerDetailSerializer(c).data, status=status.HTTP_201_CREATED)
+
     def destroy(self, request, *a, **k):
-        try: return super().destroy(request, *a, **k)
-        except ProtectedError: raise ValidationError({'detail': 'مشتری دارای تراکنش است و قابل حذف نیست.'})
+        try:
+            return super().destroy(request, *a, **k)
+        except ProtectedError:
+            raise ValidationError({'detail': 'مشتری دارای تراکنش است و قابل حذف نیست.'})
+
     @action(detail=True, methods=['get', 'post'])
     def transactions(self, request, pk=None):
         c = self.get_object()
         if request.method == 'POST':
-            s = TransactionInputSerializer(data=request.data); s.is_valid(raise_exception=True)
+            s = TransactionInputSerializer(data=request.data)
+            s.is_valid(raise_exception=True)
             t = services.create_transaction(c.pk, request.user, s.validated_data)
             return Response(TransactionSerializer(t).data, status=status.HTTP_201_CREATED)
-        return Response(TransactionSerializer(c.transactions.order_by('-transaction_date', '-id'), many=True).data)
+
+        return Response(TransactionSerializer(
+            c.transactions.order_by('-transaction_date', '-id'), many=True
+        ).data)
+
     @action(detail=True, methods=['get'])
     def export(self, request, pk=None):
         c = self.get_object()
-        resp = HttpResponse(build_report(c, c.transactions.order_by('transaction_date', 'id')),
-                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        resp['Content-Disposition'] = f'attachment; filename="customer-{c.pk}.xlsx"'
+
+        excel_file = build_report(
+            c,
+            c.transactions.order_by('transaction_date', 'id')
+        )
+
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        logo_path = Path(settings.BASE_DIR).parent / "frontend" / "public" / "logo.png"
+
+        if logo_path.exists():
+            workbook = load_workbook(BytesIO(excel_file))
+            ws = workbook.active
+
+            logo = XLImage(str(logo_path))
+            logo.width = 75
+            logo.height = 75
+            ws.add_image(logo, "H3")
+
+            output = BytesIO()
+            workbook.save(output)
+            excel_file = output.getvalue()
+
+        resp = HttpResponse(
+            excel_file,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        resp['Content-Disposition'] = f'attachment; filename="{c.full_name}.xlsx"'
         return resp
+
 
 class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
                          mixins.DestroyModelMixin, viewsets.GenericViewSet):
@@ -121,3 +165,4 @@ class UserViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = get_user_model().objects.order_by('username')
         return qs if self.request.user.is_superuser else qs.filter(is_superuser=False)
+

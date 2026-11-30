@@ -4,7 +4,13 @@ export const latin = (s: string) =>
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[٬,\s]/g, "");
-export const fa = (n: string | number) => Number(n).toLocaleString("fa-IR");
+// نمایش اعداد معمولی و شماره ردیف
+export const fa = (n: any) =>
+  new Intl.NumberFormat("fa-IR").format(Number(n) || 0);
+
+// نمایش مبلغ ریالی به تومان
+export const money = (n: any) =>
+  new Intl.NumberFormat("fa-IR").format(Math.round((Number(n) || 0) / 10));
 export const gram = (s: string | number) =>
   Number(s).toLocaleString("fa-IR", {
     minimumFractionDigits: 2,
@@ -15,7 +21,7 @@ export const jd = (iso: string) =>
 export const TYPES: Record<string, string> = {
   deposit: "واریز",
   withdrawal: "برداشت",
-  trade: "معامله طلا",
+  trade: "نوسان گیری",
   transfer: "انتقال",
 };
 const S = 100000000n;

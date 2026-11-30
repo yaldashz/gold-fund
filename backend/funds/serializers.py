@@ -14,7 +14,7 @@ class TransactionInputSerializer(serializers.Serializer):
         if not self.partial:
             t = d['transaction_type']
             need = ['gold_weight'] if t in ('trade', 'transfer') else ['amount']
-            if t != 'transfer': need.append('gold_price')   # the rate is optional only for weight-only transfers
+            if t not in ('transfer', 'trade'): need.append('gold_price')   # the rate is optional only for weight-only transfers
             for k in need:
                 if not d.get(k): raise serializers.ValidationError({k: 'این فیلد الزامی است.'})
         return d
