@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.log
+.env
+.venv/
+venv/
+
+# Django
+staticfiles/
+media/
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+
+# Environment
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Database backups
+*.sqlite3*
+*.db
+*.bak
+*.bak2
+*.bak3
+*.bak4
+
+# Customer import files
+*.xlsx
+*.xls
+*.csv

@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@fontsource/vazirmatn/400.css";
+@import "@fontsource/vazirmatn/600.css";
+@import "@fontsource/vazirmatn/700.css";
+html { scroll-behavior: smooth; }
+body { font-family: Vazirmatn, Tahoma, sans-serif; background: #FAF8F2; color: #10261C; margin: 0; }
+::selection { background: #0b3825; color: #F7F1E3; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: #D6CCB0; border-radius: 9999px; }
+.rmdp-container { width: 100%; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
+.page-enter { animation: fadeUp .45s cubic-bezier(.2,.8,.2,1) both; }
+.rise { animation: fadeUp .6s cubic-bezier(.2,.8,.2,1) both; }
+.pop, .modal-panel { animation: pop .3s cubic-bezier(.2,.9,.3,1.15) both; }
+.modal-bg { animation: fade .2s both; }
+.lift { transition: transform .3s, box-shadow .3s; }
+.lift:hover { transform: translateY(-4px); box-shadow: 0 16px 32px -14px rgba(11,56,37,.4); }
+.shimmer { background: linear-gradient(90deg, #F2EDDF 25%, #FCFAF4 50%, #F2EDDF 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+tbody tr { transition: background-color .2s; }
+tbody tr:not([class*="row-"]):hover { background: #FCFAF4; }
+.row-deposit { background: #E4F5E9; } .row-deposit:hover { background: #D3EEDC; }
+.row-withdrawal { background: #FCE6E4; } .row-withdrawal:hover { background: #F8D4D0; }
+.row-transfer { background: #ECEBE7; } .row-transfer:hover { background: #DFDED8; }
+.row-trade { background: #FBF2CB; } .row-trade:hover { background: #F5E6A3; }
+.login-bg { background: radial-gradient(1000px 600px at 85% -10%, #1b6a47 0%, transparent 60%), linear-gradient(135deg, #0b3825, #072a1b); }
+.blob { position: absolute; border-radius: 9999px; filter: blur(60px); animation: float 12s ease-in-out infinite; }
+.b1 { width: 340px; height: 340px; background: #F7F1E3; top: -80px; left: -60px; opacity: .16; }
+.b2 { width: 420px; height: 420px; background: #2f8f64; bottom: -140px; right: -100px; opacity: .35; animation-delay: -5s; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

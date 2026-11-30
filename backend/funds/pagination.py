@@ -1,0 +1,6 @@
+from rest_framework.pagination import PageNumberPagination
+
+class Page(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'   # ?page_size=50
+    max_page_size = 100

@@ -1,0 +1,122 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Count, Q, Sum, Value
+from django.db.models.deletion import ProtectedError
+from django.db.models.functions import Concat, TruncMonth
+from django.http import HttpResponse
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from . import services
+from .excel import build_report
+from .models import AuditLog, Customer, Transaction
+from .permissions import AdminOnly, role
+from .serializers import (AuditLogSerializer, CustomerDetailSerializer, CustomerSerializer, RegisterSerializer,
+                          TransactionInputSerializer, TransactionSerializer)
+
+class CustomerViewSet(viewsets.ModelViewSet):
+    def get_queryset(self):
+        qs = Customer.objects.order_by('-created_at')
+        s = self.request.query_params.get('search')
+        if s:
+            qs = qs.annotate(full=Concat('first_name', Value(' '), 'last_name')).filter(
+                Q(full__icontains=s) | Q(phone_number__icontains=s) | Q(city__icontains=s))
+        return qs
+    def get_serializer_class(self):
+        return CustomerDetailSerializer if self.action == 'retrieve' else CustomerSerializer
+    def create(self, request):
+        s = RegisterSerializer(data=request.data); s.is_valid(raise_exception=True)
+        d = dict(s.validated_data); dep = d.pop('first_deposit', None)
+        c, _ = services.register_customer(request.user, d, dep)
+        return Response(CustomerDetailSerializer(c).data, status=status.HTTP_201_CREATED)
+    def destroy(self, request, *a, **k):
+        try: return super().destroy(request, *a, **k)
+        except ProtectedError: raise ValidationError({'detail': 'مشتری دارای تراکنش است و قابل حذف نیست.'})
+    @action(detail=True, methods=['get', 'post'])
+    def transactions(self, request, pk=None):
+        c = self.get_object()
+        if request.method == 'POST':
+            s = TransactionInputSerializer(data=request.data); s.is_valid(raise_exception=True)
+            t = services.create_transaction(c.pk, request.user, s.validated_data)
+            return Response(TransactionSerializer(t).data, status=status.HTTP_201_CREATED)
+        return Response(TransactionSerializer(c.transactions.order_by('-transaction_date', '-id'), many=True).data)
+    @action(detail=True, methods=['get'])
+    def export(self, request, pk=None):
+        c = self.get_object()
+        resp = HttpResponse(build_report(c, c.transactions.order_by('transaction_date', 'id')),
+                            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        resp['Content-Disposition'] = f'attachment; filename="customer-{c.pk}.xlsx"'
+        return resp
+
+class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
+                         mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    serializer_class = TransactionSerializer
+    def get_queryset(self):
+        qs, p = Transaction.objects.select_related('customer'), self.request.query_params
+        if p.get('customer'): qs = qs.filter(customer_id=p['customer'])
+        if p.get('type'): qs = qs.filter(transaction_type=p['type'])
+        if p.get('date_from'): qs = qs.filter(transaction_date__gte=p['date_from'])
+        if p.get('date_to'): qs = qs.filter(transaction_date__lte=p['date_to'])
+        if p.get('search'):
+            s = p['search']
+            qs = qs.filter(Q(customer__first_name__icontains=s) | Q(customer__last_name__icontains=s) | Q(customer__phone_number__icontains=s))
+        return qs.order_by('transaction_date', 'id') if p.get('ordering') == 'date' else qs.order_by('-transaction_date', '-id')
+    def update(self, request, *a, **k):
+        t = self.get_object()
+        s = TransactionInputSerializer(data=request.data, partial=True); s.is_valid(raise_exception=True)
+        return Response(TransactionSerializer(services.update_transaction(t.pk, request.user, s.validated_data)).data)
+    def destroy(self, request, *a, **k):
+        services.delete_transaction(self.get_object().pk, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [AdminOnly]
+    serializer_class = AuditLogSerializer
+    def get_queryset(self):
+        qs = AuditLog.objects.select_related('user'); c = self.request.query_params.get('customer')
+        return qs.filter(customer_id=c) if c else qs
+
+class DashboardView(APIView):
+    def get(self, request):
+        by = {r['transaction_type']: r for r in Transaction.objects.values('transaction_type')
+              .annotate(n=Count('id'), amount=Sum('amount'), weight=Sum('gold_weight'))}
+        g = lambda t, k: by.get(t, {}).get(k) or 0
+        trend = Transaction.objects.annotate(m=TruncMonth('transaction_date')).values('m', 'transaction_type') \
+            .annotate(weight=Sum('gold_weight'), n=Count('id')).order_by('m')
+        return Response({
+            'customers': Customer.objects.count(),
+            'deposits': {'count': g('deposit', 'n'), 'weight': g('deposit', 'weight'), 'amount': g('deposit', 'amount')},
+            'withdrawals': {'count': g('withdrawal', 'n'), 'weight': g('withdrawal', 'weight'), 'amount': g('withdrawal', 'amount')},
+            'trades': {'count': g('trade', 'n'), 'weight': g('trade', 'weight'), 'amount': g('trade', 'amount')},
+            'total_balance': g('deposit', 'weight') - g('withdrawal', 'weight') - g('trade', 'weight'),
+            'trend': list(trend),
+            'recent_transactions': TransactionSerializer(Transaction.objects.select_related('customer').order_by('-created_at')[:8], many=True).data,
+            'recent_customers': CustomerSerializer(Customer.objects.order_by('-created_at')[:5], many=True).data})
+
+class MeView(APIView):
+    def get(self, request):
+        return Response({'username': request.user.username, 'role': role(request.user)})
+
+class ChangePasswordView(APIView):
+    def post(self, request):
+        u, new = request.user, request.data.get('new_password', '')
+        if not u.check_password(request.data.get('old_password', '')):
+            return Response({'detail': 'رمز فعلی نادرست است.'}, status=400)
+        try: validate_password(new, u)
+        except DjangoValidationError as e: return Response({'detail': e.messages}, status=400)
+        u.set_password(new); u.save()
+        return Response({'detail': 'ok'})
+
+# ---- user management (admin panel) ----
+from django.contrib.auth import get_user_model
+from .serializers import UserSerializer
+
+class UserViewSet(viewsets.ModelViewSet):
+    permission_classes = [AdminOnly]
+    serializer_class = UserSerializer
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']  # deactivate instead of delete
+    def get_queryset(self):
+        qs = get_user_model().objects.order_by('username')
+        return qs if self.request.user.is_superuser else qs.filter(is_superuser=False)
