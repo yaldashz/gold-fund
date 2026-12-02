@@ -28,7 +28,7 @@ export function Audit() {
   if (!canEdit(user)) return <Err m="دسترسی کافی ندارید." />;
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">گزارش حسابرسی</h1>
+      <h1 className="text-xl font-bold tracking-tight">گزارش حسابرسی</h1>
       <Err m={err} />
       <div className={cx.card}>
         <div className="max-h-[65vh] overflow-auto rounded-xl">
@@ -65,7 +65,7 @@ export function Audit() {
                     <td className={cx.td}>{l.customer ?? "—"}</td>
                     <td className={cx.td}>{l.transaction_id ?? "—"}</td>
                     <td className={cx.td}>
-                      <button className="underline" onClick={() => setSel(l)}>
+                      <button className="text-[#0b3825] hover:underline" onClick={() => setSel(l)}>
                         جزئیات
                       </button>
                     </td>
@@ -91,13 +91,13 @@ export function Audit() {
           <div dir="ltr" className="grid gap-3 text-xs">
             <div>
               <b>Previous</b>
-              <pre className="bg-[#FAF8F2] p-3 rounded-xl overflow-auto">
+              <pre className="bg-[#FAF8F2] p-2.5 rounded-xl overflow-auto">
                 {JSON.stringify(sel.previous_data, null, 2)}
               </pre>
             </div>
             <div>
               <b>New</b>
-              <pre className="bg-[#FAF8F2] p-3 rounded-xl overflow-auto">
+              <pre className="bg-[#FAF8F2] p-2.5 rounded-xl overflow-auto">
                 {JSON.stringify(sel.new_data, null, 2)}
               </pre>
             </div>
@@ -144,7 +144,7 @@ export function UserAdmin() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center">
-        <h1 className="text-2xl font-bold flex-1">مدیریت کاربران</h1>
+        <h1 className="text-xl font-bold flex-1 tracking-tight">مدیریت کاربران</h1>
         <button
           className={cx.btn}
           onClick={() => {
@@ -194,8 +194,8 @@ export function UserAdmin() {
                       {x.is_active ? "فعال" : "غیرفعال"}
                     </td>
                     <td className={cx.td}>
-                      <button
-                        className="underline"
+                       <button
+                        className="text-[#0b3825] hover:underline"
                         onClick={() => {
                           setE2("");
                           setU({ ...x, password: "" });
@@ -290,9 +290,10 @@ export function UserAdmin() {
                 />
               </label>
 
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"
+                  className="accent-[#0b3825]"
                   checked={u.is_active}
                   onChange={set("is_active")}
                 />

@@ -35,19 +35,19 @@ export default function Login() {
       <i className="blob b1" />
       <i className="blob b2" />
       <form
-        className="rise relative w-full max-w-sm rounded-3xl bg-[#FFFFFF]/95 backdrop-blur p-8 shadow-2xl flex flex-col gap-4"
+        className="rise relative w-full max-w-sm rounded-3xl bg-white/95 backdrop-blur p-7 shadow-2xl flex flex-col gap-3"
         onSubmit={handleSubmit(submit)}
       >
         <div className="text-center">
-          <div className="mx-auto mb-3 h-16 w-16 rounded-2xl flex items-center justify-center p-2">
+          <div className="mx-auto mb-3 h-16 w-16 rounded-2xl bg-[#F7F1E3] flex items-center justify-center p-2">
             <img
               src="/logo.png"
               alt="لوگوی صندوق طلا"
-              className="w-1000 h-1000 object-contain"
+              className="w-full h-full object-contain"
             />
           </div>
           <h1 className="text-xl font-bold">ورود به صندوق طلا</h1>
-          <p className="text-sm text-[#5B6B61] mt-1">
+          <p className="text-xs text-[#5B6B61] mt-1">
             لطفاً اطلاعات حساب خود را وارد کنید
           </p>
         </div>
@@ -59,7 +59,7 @@ export default function Login() {
             autoComplete="username"
             {...register("username")}
           />
-          <span className="text-red-700">{errors.username?.message}</span>
+          <span className="text-red-700 text-xs">{errors.username?.message}</span>
         </label>
         <label className={cx.label}>
           رمز عبور
@@ -69,7 +69,7 @@ export default function Login() {
             autoComplete="current-password"
             {...register("password")}
           />
-          <span className="text-red-700">{errors.password?.message}</span>
+          <span className="text-red-700 text-xs">{errors.password?.message}</span>
         </label>
         <button className={cx.btn} disabled={isSubmitting}>
           ورود

@@ -1,23 +1,51 @@
 from decimal import Decimal
 from django.db.models import Sum
 from rest_framework import serializers
-from .models import AuditLog, Customer, Transaction
+from .models import AuditLog, Customer, Transaction, GoldPrice
+
 
 class TransactionInputSerializer(serializers.Serializer):
     transaction_type = serializers.ChoiceField(choices=Transaction.TYPES)
     transaction_date = serializers.DateField()
     gold_price = serializers.IntegerField(min_value=0, required=False)
     amount = serializers.IntegerField(min_value=1, required=False)
-    gold_weight = serializers.DecimalField(max_digits=18, decimal_places=8, min_value=Decimal('0.00000001'), required=False)
+    gold_weight = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=8,
+        min_value=Decimal('0.00000001'),
+        required=False
+    )
     description = serializers.CharField(required=False, allow_blank=True)
+
     def validate(self, d):
         if not self.partial:
             t = d['transaction_type']
-            need = ['gold_weight'] if t in ('trade', 'transfer') else ['amount']
-            if t not in ('transfer', 'trade'): need.append('gold_price')   # the rate is optional only for weight-only transfers
-            for k in need:
-                if not d.get(k): raise serializers.ValidationError({k: 'این فیلد الزامی است.'})
+
+            if t == 'withdrawal':
+                supplied = [
+                    k for k in ('amount', 'gold_weight', 'gold_price')
+                    if d.get(k) is not None and d.get(k) > 0
+                ]
+                if len(supplied) < 2:
+                    raise serializers.ValidationError({
+                        'detail': 'برای برداشت، حداقل دو مورد از مبلغ، وزن و نرخ طلا را وارد کنید.'
+                    })
+
+            elif t in ('trade', 'transfer'):
+                if not d.get('gold_weight'):
+                    raise serializers.ValidationError({
+                        'gold_weight': 'وزن طلا الزامی است.'
+                    })
+
+            else:
+                for k in ('amount', 'gold_price'):
+                    if not d.get(k):
+                        raise serializers.ValidationError({
+                            k: 'این فیلد الزامی است.'
+                        })
+
         return d
+
 
 class DepositInputSerializer(TransactionInputSerializer):
     transaction_type = serializers.ChoiceField(choices=[('deposit', 'واریز')], default='deposit')
@@ -95,3 +123,41 @@ class UserSerializer(serializers.ModelSerializer):
         v.setdefault('role', 'readonly')
         return self._save(get_user_model()(), dict(v))
     def update(self, u, v): return self._save(u, dict(v))
+
+class GoldPriceSerializer(serializers.ModelSerializer):
+    price_toman = serializers.SerializerMethodField()
+    created_by_username = serializers.CharField(
+        source='created_by.username',
+        read_only=True,
+        default=None
+    )
+
+    class Meta:
+        model = GoldPrice
+        fields = [
+            'id',
+            'price_toman',
+            'valid_hours',
+            'created_at',
+            'expires_at',
+            'created_by_username',
+        ]
+
+    def get_price_toman(self, obj):
+        return obj.price // 10
+
+
+class GoldPriceCreateSerializer(serializers.Serializer):
+    price_toman = serializers.IntegerField(min_value=1)
+    valid_hours = serializers.ChoiceField(
+        choices=GoldPrice.VALIDITY_CHOICES
+    )
+
+    def create(self, validated_data):
+        price_toman = validated_data.pop('price_toman')
+
+        return GoldPrice.objects.create(
+            price=price_toman * 10,
+            created_by=self.context['request'].user,
+            **validated_data
+        )

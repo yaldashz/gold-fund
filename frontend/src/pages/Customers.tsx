@@ -29,9 +29,9 @@ export function CustomerList() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-3 items-center">
-        <h1 className="text-2xl font-bold flex-1">مشتریان</h1>
+        <h1 className="text-xl font-bold flex-1 tracking-tight">مشتریان</h1>
         <input
-          className={`${cx.input} md:w-80`}
+          className={`${cx.input} md:w-72`}
           placeholder="جستجو: نام، موبایل یا شهر"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -73,7 +73,7 @@ export function CustomerList() {
                     <td className={cx.td}>{fa((page - 1) * size + i + 1)}</td>
                     <td className={cx.td}>
                       <Link
-                        className="font-semibold underline"
+                        className="font-semibold text-[#0b3825] hover:underline"
                         to={`/customers/${c.id}`}
                       >
                         {c.full_name}
@@ -166,8 +166,8 @@ export function NewCustomer() {
   };
   if (done)
     return (
-      <div className={`${cx.card} max-w-lg flex flex-col gap-4`}>
-        <h1 className="text-xl font-bold">مشتری ثبت شد ✓</h1>
+      <div className={`${cx.card} max-w-lg flex flex-col gap-3`}>
+        <h1 className="text-lg font-bold">مشتری ثبت شد ✓</h1>
         <p>
           {done.full_name} — موجودی: {gram(done.balance)}
         </p>
@@ -203,9 +203,9 @@ export function NewCustomer() {
   return (
     <form
       onSubmit={handleSubmit(submit)}
-      className={`${cx.card} max-w-2xl flex flex-col gap-4`}
+      className={`${cx.card} max-w-2xl flex flex-col gap-3`}
     >
-      <h1 className="text-xl font-bold">ثبت مشتری جدید</h1>
+      <h1 className="text-lg font-bold">ثبت مشتری جدید</h1>
       <Err m={err} />
       <div className="grid md:grid-cols-2 gap-4">
         {f("first_name", "نام")}
@@ -213,8 +213,8 @@ export function NewCustomer() {
         {f("city", "شهر")}
         {f("phone_number", "شماره موبایل", { inputMode: "numeric" })}
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" {...register("withDeposit")} />
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" className="accent-[#0b3825]" {...register("withDeposit")} />
         ثبت واریز اول همراه با مشتری
       </label>
       {wd && (
@@ -237,7 +237,7 @@ export function NewCustomer() {
               onChange={(v) => setValue("price", v)}
             />
           </label>
-          <div className="md:col-span-3 rounded-xl bg-[#F7F2E3] border border-[#E0D7BE] p-3 text-sm">
+          <div className="md:col-span-3 rounded-xl bg-[#F7F2E3] border border-[#E0D7BE] p-2.5 text-xs">
             وزن طلا (محاسبه خودکار):{" "}
             <b>{w == null ? "—" : gram(fromUnits(w))}</b>
           </div>

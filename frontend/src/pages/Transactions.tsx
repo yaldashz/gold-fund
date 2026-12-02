@@ -31,8 +31,8 @@ export default function Transactions() {
   });
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">تراکنش‌ها</h1>
-      <div className={`${cx.card} grid md:grid-cols-5 gap-3`}>
+      <h1 className="text-xl font-bold tracking-tight">تراکنش‌ها</h1>
+      <div className={`${cx.card} grid md:grid-cols-5 gap-2.5`}>
         <input
           className={cx.input}
           placeholder="نام یا موبایل مشتری"
@@ -53,8 +53,17 @@ export default function Transactions() {
             </option>
           ))}
         </select>
-        <DateField value={f.date_from} onChange={(v) => up("date_from", v)} />
-        <DateField value={f.date_to} onChange={(v) => up("date_to", v)} />
+        <DateField
+          value={f.date_from}
+          onChange={(v) => up("date_from", v)}
+          placeholder="از تاریخ"
+        />
+
+        <DateField
+          value={f.date_to}
+          onChange={(v) => up("date_to", v)}
+          placeholder="تا تاریخ"
+        />
         <select
           className={cx.input}
           aria-label="مرتب‌سازی"
@@ -66,7 +75,6 @@ export default function Transactions() {
         </select>
       </div>
       <Err m={err} />
-      <TypeLegend />
       <div className={cx.card}>
         <div className="max-h-[65vh] overflow-auto rounded-xl">
           {loading ? (
@@ -101,19 +109,21 @@ export default function Transactions() {
                 {data?.results.map((t: Tx, i: number) => (
                   <tr key={t.id} className={`row-${t.transaction_type}`}>
                     <td className={cx.td}>
-                      {fa(String((page - 1) * size + i + 1) + "0")}
+                      {money(String((page - 1) * size + i + 1) + "0")}
                     </td>
                     <td className={cx.td}>{jd(t.transaction_date)}</td>
                     <td className={cx.td}>
                       <Link
-                        className="underline"
+                        className="text-[#0b3825] hover:underline"
                         to={`/customers/${t.customer}`}
                       >
                         {t.customer_name}
                       </Link>
                     </td>
                     <td className={cx.td}>{TYPES[t.transaction_type]}</td>
-                    <td className={cx.td}>{t.amount ? money(t.amount) : "—"}</td>
+                    <td className={cx.td}>
+                      {t.amount ? money(t.amount) : "—"}
+                    </td>
                     <td className={cx.td}>{gram(t.gold_weight)}</td>
                     <td className={cx.td}>{gram(t.new_balance)}</td>
                   </tr>

@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
+from datetime import timedelta
+from django.utils import timezone
 
 class Customer(models.Model):
     first_name = models.CharField(max_length=100)
@@ -48,3 +50,49 @@ class AuditLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         ordering = ['-created_at', '-id']
+
+class GoldPrice(models.Model):
+    VALIDITY_CHOICES = [
+        (1, '۱ ساعت'),
+        (2, '۲ ساعت'),
+        (4, '۴ ساعت'),
+        (6, '۶ ساعت'),
+        (12, '۱۲ ساعت'),
+        (24, '۲۴ ساعت'),
+    ]
+
+    # نرخ هر گرم طلا به ریال
+    price = models.BigIntegerField(
+        validators=[MinValueValidator(1)]
+    )
+
+    valid_hours = models.PositiveSmallIntegerField(
+        choices=VALIDITY_CHOICES
+    )
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='gold_prices'
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def save(self, *args, **kwargs):
+        if not self.pk and not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(
+                hours=self.valid_hours
+            )
+        super().save(*args, **kwargs)
+
+    @property
+    def is_valid(self):
+        return self.expires_at > timezone.now()
+
+    def __str__(self):
+        return f'{self.price} Rial - {self.created_at}'

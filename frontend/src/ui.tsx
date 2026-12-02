@@ -1,4 +1,5 @@
 import { InputHTMLAttributes, ReactNode, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { latin } from "./format";
 import { X } from "lucide-react";
 import DatePicker, { DateObject } from "react-multi-date-picker";
@@ -7,14 +8,14 @@ import persian_fa from "react-date-object/locales/persian_fa";
 import gregorian from "react-date-object/calendars/gregorian";
 import gregorian_en from "react-date-object/locales/gregorian_en";
 export const cx = {
-  card: "bg-[#FFFFFF] border border-[#ECE5D3] rounded-2xl p-5 shadow-sm transition-shadow duration-300 hover:shadow-md",
+  card: "bg-white border border-[#ECE5D3] rounded-2xl p-4 shadow-card transition-shadow duration-300 hover:shadow-card-hover",
   input:
-    "h-11 w-full border border-[#E0D7BE] rounded-xl px-3 bg-[#FFFFFF] transition focus:outline-none focus:border-[#0b3825] focus:ring-4 focus:ring-[#0b3825]/10",
-  btn: "h-11 px-5 rounded-xl bg-[#0b3825] text-[#F7F1E3] font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-sm transition-all duration-200 hover:bg-[#145238] hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-95",
-  btn2: "h-11 px-5 rounded-xl border border-[#E0D7BE] bg-[#FFFFFF] text-[#0b3825] font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:bg-[#F7F1E3] hover:border-[#0b3825]/40 active:scale-95",
-  th: "sticky top-0 z-10 bg-[#0b3825] px-3 py-2 text-right text-xs text-[#ffffff] font-semibold border-b border-[#F2EDDF] whitespace-nowrap",
-  td: "px-3 py-1.5 text-xs border-b border-[#e0e0e0] whitespace-nowrap",
-  label: "flex flex-col gap-1.5 text-sm text-[#1F3B2E]",
+    "h-10 w-full border border-[#E0D7BE] rounded-xl px-3 bg-white text-sm transition focus:outline-none focus:border-[#0b3825] focus:ring-4 focus:ring-[#0b3825]/10 placeholder:text-[#9AA79E]",
+  btn: "h-10 px-4 rounded-xl bg-[#0b3825] text-[#F7F1E3] text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2 shadow-sm transition-all duration-200 hover:bg-[#145238] hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-95",
+  btn2: "h-10 px-4 rounded-xl border border-[#E0D7BE] bg-white text-[#0b3825] text-sm font-semibold disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:bg-[#F7F1E3] hover:border-[#0b3825]/40 active:scale-95",
+  th: "sticky top-0 z-10 bg-[#0b3825] px-3 py-2 text-right text-[11px] text-white font-semibold whitespace-nowrap",
+  td: "px-3 py-2 text-xs border-b border-[#F2EDDF] whitespace-nowrap",
+  label: "flex flex-col gap-1.5 text-xs font-medium text-[#1F3B2E]",
 };
 
 export function Modal({
@@ -26,56 +27,64 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
-  return (
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-[#061e14]/60 backdrop-blur-sm p-3 sm:p-5"
       style={{
         position: "fixed",
         inset: 0,
-        width: "100vw",
+        width: "100%",
         height: "100dvh",
       }}
+      onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-title"
+        aria-label={title}
         dir="rtl"
-        className="relative flex flex-col w-full max-w-lg max-h-[85dvh] bg-white rounded-2xl shadow-2xl overflow-visible"
+        className="relative flex flex-col w-full max-w-lg max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-40px)] bg-white rounded-2xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between shrink-0 px-6 py-4 border-b border-[#ECE5D3]">
-          <h2 id="modal-title" className="text-lg font-bold text-[#0b3825]">
-            {title}
-          </h2>
+        <div className="flex items-center justify-between shrink-0 px-5 py-3 border-b border-[#ECE5D3]">
+          <h2 className="text-base font-bold text-[#0b3825]">{title}</h2>
 
           <button
             type="button"
             onClick={onClose}
             aria-label="بستن"
-            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 transition"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-[#5B6B61] hover:bg-[#F7F1E3] hover:text-[#0b3825] transition"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-6">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export function DateField({
   value,
   onChange,
+  placeholder = "انتخاب تاریخ",
 }: {
   value: string;
   onChange: (v: string) => void;
+  placeholder?: string;
 }) {
   const v = value
     ? new DateObject({
@@ -84,11 +93,13 @@ export function DateField({
         calendar: gregorian,
       }).convert(persian, persian_fa)
     : "";
+
   return (
     <DatePicker
       calendar={persian}
       locale={persian_fa}
       value={v}
+      placeholder={placeholder}
       inputClass={`${cx.input} w-full min-w-0`}
       containerStyle={{ width: "100%", display: "block" }}
       style={{ width: "100%", boxSizing: "border-box" }}
@@ -138,9 +149,9 @@ export function Pager({
     if (i && p - nums[i - 1] > 1) items.push("…");
     items.push(p);
   });
-  const b = "min-w-9 h-9 px-2 rounded-lg text-sm transition";
+  const b = "min-w-8 h-8 px-2 rounded-lg text-xs transition";
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs">
       <div className="flex items-center gap-3">
         <span className="text-[#5B6B61]">
           نمایش {n(count ? (page - 1) * size + 1 : 0)} تا{" "}
@@ -148,7 +159,7 @@ export function Pager({
         </span>
         <select
           aria-label="تعداد در صفحه"
-          className="h-9 rounded-lg border border-[#E0D7BE] bg-[#FFFFFF] px-2"
+          className="h-8 rounded-lg border border-[#E0D7BE] bg-white px-2 text-xs"
           value={size}
           onChange={(e) => setSize(Number(e.target.value))}
         >
@@ -201,7 +212,7 @@ export function Pager({
   );
 }
 export const TypeLegend = () => (
-  <div className="flex flex-wrap gap-2 text-xs">
+  <div className="flex flex-wrap gap-1.5 text-[11px]">
     {[
       ["deposit", "واریز"],
       ["withdrawal", "برداشت"],
@@ -210,7 +221,7 @@ export const TypeLegend = () => (
     ].map(([k, l]) => (
       <span
         key={k}
-        className={`row-${k} rounded-full px-3 py-1 border border-black/5`}
+        className={`row-${k} rounded-full px-2.5 py-1 border border-black/5`}
       >
         {l}
       </span>
@@ -242,21 +253,21 @@ export const Err = ({ m }: { m: string }) =>
   m ? (
     <div
       role="alert"
-      className="pop rounded-xl bg-red-50 text-red-800 border border-red-200 p-3 text-sm"
+      className="pop rounded-xl bg-red-50 text-red-800 border border-red-200 p-2.5 text-xs"
     >
       {m}
     </div>
   ) : null;
 export const Loading = () => (
   <div
-    className="p-4 flex flex-col gap-3"
+    className="p-3 flex flex-col gap-2"
     role="status"
     aria-label="در حال بارگذاری"
   >
     {[0, 1, 2, 3].map((i) => (
       <div
         key={i}
-        className="shimmer h-10 rounded-xl"
+        className="shimmer h-9 rounded-xl"
         style={{ opacity: 1 - i * 0.18 }}
       />
     ))}

@@ -17,17 +17,105 @@ def log(user, customer, tx_id, action, prev, new):
     AuditLog.objects.create(user=user, customer=customer, transaction_id=tx_id, action=action,
                             previous_data=prev, new_data=new)
 
-def derive(t):
+
+def derive(t, provided_fields=None):
     price = Decimal(t.gold_price or 0)
-    if t.transaction_type in (Transaction.TRADE, Transaction.TRANSFER):   # weight given -> amount derived (if a rate exists)
-        t.gold_weight = Decimal(t.gold_weight).quantize(Q2, ROUND_HALF_UP)
-        t.amount = int((t.gold_weight * price).quantize(Decimal(1), ROUND_HALF_UP)) if price else 0
-    else:                                                                  # amount given -> weight derived
+    amount = int(t.amount or 0)
+    weight = Decimal(t.gold_weight or 0)
+
+    provided = set(provided_fields or [])
+
+    if t.transaction_type == Transaction.WITHDRAWAL:
+        # هر سه فیلد وارد شده‌اند: سازگاری آن‌ها را بررسی کن
+        if {'amount', 'gold_weight', 'gold_price'}.issubset(provided):
+            expected = int(
+                (weight * price).quantize(Decimal('1'), ROUND_HALF_UP)
+            )
+            if abs(amount - expected) > 1:
+                raise ValidationError({
+                    'detail': 'مبلغ، وزن و نرخ واردشده با یکدیگر مطابقت ندارند.'
+                })
+
+        # مبلغ + وزن => نرخ
+        elif {'amount', 'gold_weight'}.issubset(provided):
+            if weight <= 0:
+                raise ValidationError({'gold_weight': 'وزن باید بیشتر از صفر باشد.'})
+            t.gold_price = int(
+                (Decimal(amount) / weight).quantize(
+                    Decimal('1'), ROUND_HALF_UP
+                )
+            )
+
+        # مبلغ + نرخ => وزن
+        elif {'amount', 'gold_price'}.issubset(provided):
+            if price <= 0:
+                raise ValidationError({'gold_price': 'نرخ باید بیشتر از صفر باشد.'})
+            t.gold_weight = (
+                Decimal(amount) / price
+            ).quantize(Q2, ROUND_HALF_UP)
+
+        # وزن + نرخ => مبلغ
+        elif {'gold_weight', 'gold_price'}.issubset(provided):
+            if price <= 0:
+                raise ValidationError({'gold_price': 'نرخ باید بیشتر از صفر باشد.'})
+            t.amount = int(
+                (weight * price).quantize(Decimal('1'), ROUND_HALF_UP)
+            )
+
+        # ویرایش فقط مبلغ
+        elif 'amount' in provided:
+            if price <= 0:
+                raise ValidationError({'gold_price': 'نرخ قبلی معتبر نیست.'})
+            t.gold_weight = (
+                Decimal(amount) / price
+            ).quantize(Q2, ROUND_HALF_UP)
+
+        # ویرایش فقط وزن یا نرخ
+        elif 'gold_weight' in provided or 'gold_price' in provided:
+            if price <= 0 or weight <= 0:
+                raise ValidationError({
+                    'detail': 'برای محاسبه مبلغ، وزن و نرخ معتبر لازم است.'
+                })
+            t.amount = int(
+                (weight * price).quantize(Decimal('1'), ROUND_HALF_UP)
+            )
+
+        # حالت اطلاعات قبلی
+        else:
+            if amount > 0 and weight > 0:
+                t.gold_price = int(
+                    (Decimal(amount) / weight).quantize(
+                        Decimal('1'), ROUND_HALF_UP
+                    )
+                )
+            elif amount > 0 and price > 0:
+                t.gold_weight = (
+                    Decimal(amount) / price
+                ).quantize(Q2, ROUND_HALF_UP)
+            elif weight > 0 and price > 0:
+                t.amount = int(
+                    (weight * price).quantize(Decimal('1'), ROUND_HALF_UP)
+                )
+
+    elif t.transaction_type in (Transaction.TRADE, Transaction.TRANSFER):
+        t.gold_weight = weight.quantize(Q2, ROUND_HALF_UP)
+        t.amount = (
+            int((t.gold_weight * price).quantize(Decimal('1'), ROUND_HALF_UP))
+            if price else 0
+        )
+
+    else:
         if price <= 0:
             raise ValidationError({'gold_price': 'قیمت طلا الزامی است.'})
-        t.gold_weight = (Decimal(t.amount) / price).quantize(Q2, ROUND_HALF_UP)
+        t.gold_weight = (
+            Decimal(amount) / price
+        ).quantize(Q2, ROUND_HALF_UP)
+
     if t.gold_weight <= 0:
-        raise ValidationError({'amount': 'مبلغ نسبت به قیمت طلا بسیار کوچک است.'})
+        raise ValidationError({
+            'gold_weight': 'وزن طلا باید بیشتر از صفر باشد.'
+        })
+
 
 def recalculate(customer):
     """Replay the full history chronologically; reject any state with a negative balance."""
@@ -50,7 +138,7 @@ def create_transaction(customer_id, user, data):
                     transaction_date=data['transaction_date'], gold_price=data.get('gold_price', 0),
                     amount=data.get('amount', 0), gold_weight=data.get('gold_weight', 0),
                     description=data.get('description', ''))
-    derive(t)
+    derive(t, data.keys())
     t.save()
     recalculate(c)
     t.refresh_from_db()
@@ -65,7 +153,7 @@ def update_transaction(tx_id, user, data):
     for k, v in data.items():
         if k != 'transaction_type':
             setattr(t, k, v)
-    derive(t)
+    derive(t, data.keys())
     t.save()
     recalculate(c)
     t.refresh_from_db()
