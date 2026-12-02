@@ -36,8 +36,12 @@ Thumbs.db
 *.bak2
 *.bak3
 *.bak4
+*.sql
 
 # Customer import files
 *.xlsx
 *.xls
 *.csv
+
+# Docker local files
+docker-compose.override.yml

@@ -8,6 +8,6 @@ export default defineConfig({
     host: true,
     allowedHosts: true,
     port: 5173,
-    proxy: { "/api": { target: "http://localhost:8000", changeOrigin: true } },
+    proxy: { "/api": { target: "http://backend:8000", changeOrigin: true } },
   },
 });
